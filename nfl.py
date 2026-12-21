@@ -9,33 +9,37 @@ st.set_page_config(page_title="NFL Scoreboard", page_icon="🏈")
 def fetch_week_games(start_day, end_day):
     games = {}
     week_number = None
-    date_range = f"{start_day.strftime('%Y%m%d')}-{end_day.strftime('%Y%m%d')}"
-    url = (
-        "https://"
-        "site.api."
-        "espn.com"
-        "/apis/site/v2/sports/"
-        f"football/nfl/scoreboard?dates={date_range}"
-    )
+    day = start_day
 
-    request = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "Accept": "application/json"
-        }
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=8) as response:
-            data = json.loads(response.read())
-            for event in data.get("events", []):
-                games[event["id"]] = event
-                if week_number is None:
-                    week_number = event.get("week", {}).get("number")
-    except Exception as e:
-        st.error(f"ESPN connection issue: {e}")
+    while day <= end_day:
+        url = (
+            "https://"
+            "site.api."
+            "espn.com"
+            "/apis/site/v2/sports/"
+            "football/nfl/scoreboard?dates=" + day.strftime("%Y%m%d")
+        )
+        request = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "Accept": "application/json"
+            }
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=8) as response:
+                data = json.loads(response.read())
+                for event in data.get("events", []):
+                    games[event["id"]] = event
+                    if week_number is None:
+                        week_number = event.get("week", {}).get("number")
+        except Exception as e:
+            st.error(f"ESPN connection issue ({day}): {e}")
+
+        day += timedelta(days=1)
 
     return games, week_number
+
 
 today = date.today()
 monday = today - timedelta(days=today.weekday())
