@@ -112,5 +112,4 @@ for event in sorted(games.values(), key=lambda g: g["date"]):
             st.markdown(f"{away_name} *({away_record})*  \n{home_name} *({home_record})*")
         with c2:
             st.markdown(f"{away_display}  \n{home_display}")
-        st.caption(f"Status: {game_stage}")
 
