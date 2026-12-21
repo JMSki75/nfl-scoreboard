@@ -109,7 +109,6 @@ for event in sorted(games.values(), key=lambda g: g["date"]):
     with st.container(border=True):
         c1, c2 = st.columns([4, 1])
         with c1:
-            st.markdown(f"{away_name} *({away_record})*  \n{home_name} *({home_record})*")
+            st.markdown(f"{away_name} *({away_record})*  \n{home_name} *({home_record})*  \n*Status: {game_stage}*")
         with c2:
             st.markdown(f"{away_display}  \n{home_display}")
-
