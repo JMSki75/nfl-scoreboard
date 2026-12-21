@@ -106,9 +106,24 @@ for event in sorted(games.values(), key=lambda g: g["date"]):
         away_display = "—"
         home_display = "—"
 
-    with st.container(border=True):
-        c1, c2 = st.columns([4, 1])
-        with c1:
-            st.markdown(f"{away_name} *({away_record})*  \n{home_name} *({home_record})*  \n*Status: {game_stage}*")
-        with c2:
-            st.markdown(f"{away_display}  \n{home_display}")
+    away_html = f"<b>{away_score}</b>" if state == "post" and int(away_score) > int(home_score) else away_display
+    home_html = f"<b>{home_score}</b>" if state == "post" and int(home_score) > int(away_score) else home_display
+
+    st.markdown(
+        f"""
+        <div style="max-width: 380px; border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; line-height: 1.4;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <div>{away_name} <i>({away_record})</i></div>
+                    <div>{home_name} <i>({home_record})</i></div>
+                </div>
+                <div style="text-align: right; padding-left: 16px;">
+                    <div>{away_html}</div>
+                    <div>{home_html}</div>
+                </div>
+            </div>
+            <div style="font-size: 0.85em; opacity: 0.75; margin-top: 4px;">Status: {game_stage}</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
