@@ -8,20 +8,28 @@ st.markdown(
     """
     <style>
     .block-container {
-        padding-top: 1rem;
-        padding-bottom: 1.5rem;
+        padding-top: 0.75rem;
+        padding-bottom: 1.25rem;
         padding-left: 0.75rem;
         padding-right: 0.75rem;
         max-width: 520px;
+    }
+    /* Remove extra vertical gaps between consecutive markdown blocks */
+    div[data-testid="stMarkdownContainer"] p {
+        margin-bottom: 0;
+    }
+    .scoreboard-list {
+        border-top: 1px solid rgba(128, 128, 128, 0.35);
     }
     .game-card {
         display: flex;
         justify-content: space-between;
         align-items: flex-start;
         gap: 10px;
-        padding: 6px 0;
+        padding: 5px 0;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.35);
         font-size: 0.92rem;
-        line-height: 1.25;
+        line-height: 1.2;
     }
     .game-teams {
         flex: 1 1 auto;
@@ -33,21 +41,16 @@ st.markdown(
         text-overflow: ellipsis;
     }
     .game-status {
-        font-size: 0.76rem;
+        font-size: 0.75rem;
         opacity: 0.75;
-        margin-top: 2px;
+        margin-top: 1px;
     }
     .game-scores {
         flex: 0 0 auto;
-        min-width: 56px;
+        min-width: 52px;
         text-align: right;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
-    }
-    .game-divider {
-        border: 0;
-        border-top: 1px solid rgba(128, 128, 128, 0.35);
-        margin: 4px 0;
     }
     </style>
     """,
@@ -139,7 +142,8 @@ for event in sorted(events, key=lambda g: g.get("date", "")):
 if not filtered_events:
     st.info("No matching games scheduled on this slate.")
 else:
-    for index, (event, away, home, away_rank, home_rank) in enumerate(filtered_events):
+    cards_html = ['<div class="scoreboard-list">']
+    for event, away, home, away_rank, home_rank in filtered_events:
         away_name = away["team"]["shortDisplayName"] or away["team"]["displayName"]
         home_name = home["team"]["shortDisplayName"] or home["team"]["displayName"]
 
@@ -154,7 +158,7 @@ else:
         else:
             score_html = "<span style='font-size:0.78rem;opacity:0.8;'>Sched</span>"
 
-        st.markdown(
+        cards_html.append(
             f"""
             <div class="game-card">
                 <div class="game-teams">
@@ -164,9 +168,7 @@ else:
                 </div>
                 <div class="game-scores">{score_html}</div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
-
-        if index < len(filtered_events) - 1:
-            st.markdown('<hr class="game-divider">', unsafe_allow_html=True)
+    cards_html.append("</div>")
+    st.markdown("\n".join(cards_html), unsafe_allow_html=True)
