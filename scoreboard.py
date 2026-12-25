@@ -1,129 +1,172 @@
-import streamlit as st
-import urllib.request
 import json
-from datetime import date, timedelta
+import urllib.request
+import streamlit as st
 
-st.set_page_config(page_title="NFL Scoreboard", page_icon="🏈")
+st.set_page_config(page_title="Football Scoreboard", layout="centered")
+
+st.markdown(
+    """
+    <style>
+    .block-container {
+        padding-top: 1rem;
+        padding-bottom: 1.5rem;
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        max-width: 520px;
+    }
+    .game-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 6px 0;
+        font-size: 0.92rem;
+        line-height: 1.25;
+    }
+    .game-teams {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    .team-line {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .game-status {
+        font-size: 0.76rem;
+        opacity: 0.75;
+        margin-top: 2px;
+    }
+    .game-scores {
+        flex: 0 0 auto;
+        min-width: 56px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .game-divider {
+        border: 0;
+        border-top: 1px solid rgba(128, 128, 128, 0.35);
+        margin: 4px 0;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+LEAGUES = {
+    "College Football": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard",
+        "caption": "TOP 25 + FAVORITES",
+        "favorites": {"Ohio State", "Nebraska"},
+        "top_25_only": True,
+    },
+    "NFL": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",
+        "caption": "FULL SLATE",
+        "favorites": set(),
+        "top_25_only": False,
+    },
+}
+
+st.title("FOOTBALL SCOREBOARD")
+league = st.radio(
+    "League",
+    options=list(LEAGUES.keys()),
+    horizontal=True,
+    label_visibility="collapsed",
+)
+config = LEAGUES[league]
+st.caption(config["caption"])
+
 
 @st.cache_data(ttl=60)
-def fetch_week_games(start_day, end_day):
-    games = {}
-    week_number = None
-    day = start_day
-
-    while day <= end_day:
-        url = (
-            "https://"
-            "site.api."
-            "espn.com"
-            "/apis/site/v2/sports/"
-            "football/nfl/scoreboard?dates=" + day.strftime("%Y%m%d")
-        )
-        request = urllib.request.Request(
-            url,
-            headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                "Accept": "application/json"
-            }
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=8) as response:
-                data = json.loads(response.read())
-                for event in data.get("events", []):
-                    games[event["id"]] = event
-                    if week_number is None:
-                        week_number = event.get("week", {}).get("number")
-        except Exception as e:
-            st.error(f"ESPN connection issue ({day}): {e}")
-
-        day += timedelta(days=1)
-
-    return games, week_number
+def get_scoreboard(url: str):
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read())
 
 
-today = date.today()
-monday = today - timedelta(days=today.weekday())
+try:
+    data = get_scoreboard(config["url"])
+except Exception as error:
+    st.error(f"Could not retrieve network data: {error}")
+    st.stop()
 
-if today.weekday() <= 2:
-    start_day = monday - timedelta(days=4)
-    end_day = monday
-else:
-    start_day = monday + timedelta(days=3)
-    end_day = monday + timedelta(days=7)
+week_num = data.get("week", {}).get("number", "")
+season_type = data.get("season", {}).get("type", 2)
 
-games, week_number = fetch_week_games(start_day, end_day)
+is_champ_week = league == "College Football" and any(
+    "Championship" in note.get("headline", "")
+    for event in data.get("events", [])
+    for note in event.get("competitions", [{}])[0].get("notes", [])
+)
 
-col_title, col_btn = st.columns([4, 1])
-with col_title:
-    st.title(f"🏈 NFL Week {week_number if week_number else ''}")
-with col_btn:
-    st.write("")
-    if st.button("Refresh"):
-        st.cache_data.clear()
-        st.rerun()
+if season_type == 3:
+    st.subheader("Postseason / Bowl Games" if league == "College Football" else "Playoffs")
+elif week_num and is_champ_week:
+    st.subheader(f"Week {week_num} — Conference Championships")
+elif week_num:
+    st.subheader(f"Week {week_num}")
 
-if not games:
-    st.warning("No games found.")
+events = data.get("events", [])
+if not events:
+    st.warning("No games found on the active slate.")
+    st.stop()
 
-for event in sorted(games.values(), key=lambda g: g["date"]):
+filtered_events = []
+for event in sorted(events, key=lambda g: g.get("date", "")):
     competitors = event["competitions"][0]["competitors"]
     away = next(t for t in competitors if t["homeAway"] == "away")
     home = next(t for t in competitors if t["homeAway"] == "home")
 
-    state = event["status"]["type"]["state"]
-    game_stage = event["status"]["type"]["detail"]
-
     away_name = away["team"]["displayName"]
     home_name = home["team"]["displayName"]
 
-    away_record = next(
-        (r.get("summary") for r in away.get("records", []) if r.get("name") == "overall"),
-        "0-0"
-    )
-    home_record = next(
-        (r.get("summary") for r in home.get("records", []) if r.get("name") == "overall"),
-        "0-0"
-    )
-
-    if state in ("in", "post"):
-        away_score = away["score"]
-        home_score = home["score"]
-
-        if state == "post":
-            if int(away_score) > int(home_score):
-                away_display = f"**{away_score}**"
-                home_display = f"{home_score}"
-            elif int(home_score) > int(away_score):
-                away_display = f"{away_score}"
-                home_display = f"**{home_score}**"
-            else:
-                away_display = f"{away_score}"
-                home_display = f"{home_score}"
-        else:
-            away_display = f"{away_score}"
-            home_display = f"{home_score}"
+    if config["top_25_only"]:
+        away_rank = away.get("curatedRank", {}).get("current", 99)
+        home_rank = home.get("curatedRank", {}).get("current", 99)
+        is_top_25 = (away_rank <= 25) or (home_rank <= 25)
+        is_favorites = away_name in config["favorites"] or home_name in config["favorites"]
+        if not (is_top_25 or is_favorites):
+            continue
     else:
-        away_display = "—"
-        home_display = "—"
+        away_rank = 99
+        home_rank = 99
 
-    away_html = f"<b>{away_score}</b>" if state == "post" and int(away_score) > int(home_score) else away_display
-    home_html = f"<b>{home_score}</b>" if state == "post" and int(home_score) > int(away_score) else home_display
+    filtered_events.append((event, away, home, away_rank, home_rank))
 
-    st.markdown(
-        f"""
-        <div style="max-width: 380px; border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; line-height: 1.4;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                <div>
-                    <div>{away_name} <i>({away_record})</i></div>
-                    <div>{home_name} <i>({home_record})</i></div>
+if not filtered_events:
+    st.info("No matching games scheduled on this slate.")
+else:
+    for index, (event, away, home, away_rank, home_rank) in enumerate(filtered_events):
+        away_name = away["team"]["shortDisplayName"] or away["team"]["displayName"]
+        home_name = home["team"]["shortDisplayName"] or home["team"]["displayName"]
+
+        state = event["status"]["type"]["state"]
+        game_stage = event["status"]["type"].get("detail", "Status unavailable")
+
+        display_away = f"({away_rank}) {away_name}" if away_rank <= 25 else away_name
+        display_home = f"({home_rank}) {home_name}" if home_rank <= 25 else home_name
+
+        if state in ("in", "post"):
+            score_html = f"{away['score']}<br>{home['score']}"
+        else:
+            score_html = "<span style='font-size:0.78rem;opacity:0.8;'>Sched</span>"
+
+        st.markdown(
+            f"""
+            <div class="game-card">
+                <div class="game-teams">
+                    <div class="team-line">{display_away}</div>
+                    <div class="team-line">{display_home}</div>
+                    <div class="game-status">{game_stage}</div>
                 </div>
-                <div style="text-align: right; padding-left: 16px;">
-                    <div>{away_html}</div>
-                    <div>{home_html}</div>
-                </div>
+                <div class="game-scores">{score_html}</div>
             </div>
-            <div style="font-size: 0.85em; opacity: 0.75; margin-top: 4px;">Status: {game_stage}</div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+            """,
+            unsafe_allow_html=True,
+        )
+
+        if index < len(filtered_events) - 1:
+            st.markdown('<hr class="game-divider">', unsafe_allow_html=True)
