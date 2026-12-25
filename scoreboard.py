@@ -1,59 +1,61 @@
 import json
+import textwrap
 import urllib.request
 import streamlit as st
 
 st.set_page_config(page_title="Football Scoreboard", layout="centered")
 
 st.markdown(
-    """
-    <style>
-    .block-container {
-        padding-top: 0.75rem;
-        padding-bottom: 1.25rem;
-        padding-left: 0.75rem;
-        padding-right: 0.75rem;
-        max-width: 520px;
-    }
-    /* Remove extra vertical gaps between consecutive markdown blocks */
-    div[data-testid="stMarkdownContainer"] p {
-        margin-bottom: 0;
-    }
-    .scoreboard-list {
-        border-top: 1px solid rgba(128, 128, 128, 0.35);
-    }
-    .game-card {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 10px;
-        padding: 5px 0;
-        border-bottom: 1px solid rgba(128, 128, 128, 0.35);
-        font-size: 0.92rem;
-        line-height: 1.2;
-    }
-    .game-teams {
-        flex: 1 1 auto;
-        min-width: 0;
-    }
-    .team-line {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .game-status {
-        font-size: 0.75rem;
-        opacity: 0.75;
-        margin-top: 1px;
-    }
-    .game-scores {
-        flex: 0 0 auto;
-        min-width: 52px;
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-    }
-    </style>
-    """,
+    textwrap.dedent(
+        """
+        <style>
+        .block-container {
+            padding-top: 0.75rem;
+            padding-bottom: 1.25rem;
+            padding-left: 0.75rem;
+            padding-right: 0.75rem;
+            max-width: 520px;
+        }
+        div[data-testid="stMarkdownContainer"] p {
+            margin-bottom: 0;
+        }
+        .scoreboard-list {
+            border-top: 1px solid rgba(128, 128, 128, 0.35);
+        }
+        .game-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(128, 128, 128, 0.35);
+            font-size: 0.92rem;
+            line-height: 1.2;
+        }
+        .game-teams {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .team-line {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .game-status {
+            font-size: 0.75rem;
+            opacity: 0.75;
+            margin-top: 1px;
+        }
+        .game-scores {
+            flex: 0 0 auto;
+            min-width: 52px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        </style>
+        """
+    ),
     unsafe_allow_html=True,
 )
 
@@ -158,7 +160,7 @@ else:
         else:
             score_html = "<span style='font-size:0.78rem;opacity:0.8;'>Sched</span>"
 
-        cards_html.append(
+        card = textwrap.dedent(
             f"""
             <div class="game-card">
                 <div class="game-teams">
@@ -169,6 +171,7 @@ else:
                 <div class="game-scores">{score_html}</div>
             </div>
             """
-        )
+        ).strip()
+        cards_html.append(card)
     cards_html.append("</div>")
-    st.markdown("\n".join(cards_html), unsafe_allow_html=True)
+    st.markdown("".join(cards_html), unsafe_allow_html=True)
