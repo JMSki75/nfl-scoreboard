@@ -9,6 +9,17 @@ st.markdown(
     textwrap.dedent(
         """
         <style>
+        h1 {
+            margin-bottom: 0.2rem !important;
+            padding-bottom: 0.2rem !important;
+        }
+        div[data-testid="stRadio"] > label {
+            display: none !important;
+        }
+        div[data-testid="stRadio"] {
+            margin-top: -0.5rem !important;
+            margin-bottom: 0.25rem !important;
+        }
         .block-container {
             padding-top: 0.75rem;
             padding-bottom: 1.25rem;
