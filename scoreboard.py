@@ -211,29 +211,24 @@ else:
         away_num = parse_score(away_score_raw)
         home_num = parse_score(home_score_raw)
 
-        away_won = state in ("in", "post") and away_num > home_num
-        home_won = state in ("in", "post") and home_num > away_num
-
         away_team_html = (
-            f'<span class="team-line{" winner" if away_won else ""}">'
+            f'<span class="team-line">'
             f'{away_label}'
             f'{f"<span class=team-record>({away_rec})</span>" if away_rec else ""}'
             f"</span>"
         )
         home_team_html = (
-            f'<span class="team-line{" winner" if home_won else ""}">'
+            f'<span class="team-line">'
             f'{home_label}'
             f'{f"<span class=team-record>({home_rec})</span>" if home_rec else ""}'
             f"</span>"
         )
 
         if state in ("in", "post"):
-            away_score_html = f'<span class="{"winner" if away_won else ""}">{away_score_raw}</span>'
-            home_score_html = f'<span class="{"winner" if home_won else ""}">{home_score_raw}</span>'
-            score_html = f"{away_score_html}<br>{home_score_html}"
+            score_html = f"{away_score_raw}<br>{home_score_raw}"
         else:
             score_html = "<span style='font-size:0.78rem;opacity:0.8;'>Sched</span>"
-
+            
         card = textwrap.dedent(
             f"""
             <div class="game-card">
