@@ -9,23 +9,35 @@ st.markdown(
     textwrap.dedent(
         """
         <style>
-        h1 {
-            margin-bottom: 0.2rem !important;
-            padding-bottom: 0.2rem !important;
-        }
-        div[data-testid="stRadio"] > label {
-            display: none !important;
-        }
-        div[data-testid="stRadio"] {
-            margin-top: -0.5rem !important;
-            margin-bottom: 0.25rem !important;
-        }
         .block-container {
             padding-top: 0.75rem;
             padding-bottom: 1.25rem;
             padding-left: 0.75rem;
             padding-right: 0.75rem;
             max-width: 520px;
+        }
+        div[data-testid="stVerticalBlock"] {
+            gap: 0.25rem !important;
+        }
+        div[data-testid="stHeadingWithActionElements"] {
+            margin-bottom: 0 !important;
+            padding-bottom: 0 !important;
+        }
+        h1 {
+            margin: 0 !important;
+            padding: 0 !important;
+            line-height: 1.05 !important;
+        }
+        div[data-testid="stRadio"] {
+            margin-top: 0 !important;
+            margin-bottom: 0.2rem !important;
+        }
+        div[data-testid="stRadio"] > label {
+            display: none !important;
+        }
+        div[data-testid="stRadio"] > div[role="radiogroup"] label p {
+            font-size: 1.1rem !important;
+            font-weight: 600 !important;
         }
         div[data-testid="stMarkdownContainer"] p {
             margin-bottom: 0;
@@ -38,10 +50,10 @@ st.markdown(
             justify-content: space-between;
             align-items: flex-start;
             gap: 10px;
-            padding: 5px 0;
+            padding: 6px 0;
             border-bottom: 1px solid rgba(128, 128, 128, 0.35);
-            font-size: 0.92rem;
-            line-height: 1.2;
+            font-size: 0.94rem;
+            line-height: 1.25;
         }
         .game-teams {
             flex: 1 1 auto;
@@ -52,17 +64,27 @@ st.markdown(
             overflow: hidden;
             text-overflow: ellipsis;
         }
+        .team-record {
+            font-size: 0.78rem;
+            opacity: 0.72;
+            margin-left: 4px;
+            font-weight: 400;
+        }
         .game-status {
             font-size: 0.75rem;
             opacity: 0.75;
-            margin-top: 1px;
+            margin-top: 2px;
         }
         .game-scores {
             flex: 0 0 auto;
-            min-width: 52px;
+            min-width: 54px;
             text-align: right;
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
+            line-height: 1.25;
+        }
+        .winner {
+            font-weight: 700;
         }
         </style>
         """
@@ -101,6 +123,21 @@ def get_scoreboard(url: str):
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.loads(response.read())
+
+
+def get_record(team_entry: dict) -> str:
+    records = team_entry.get("records") or []
+    for rec in records:
+        if rec.get("type") == "total" or rec.get("name") in ("overall", "All Games"):
+            return rec.get("summary", "")
+    return records[0].get("summary", "") if records else ""
+
+
+def parse_score(val) -> float:
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return -1.0
 
 
 try:
@@ -160,14 +197,40 @@ else:
         away_name = away["team"]["shortDisplayName"] or away["team"]["displayName"]
         home_name = home["team"]["shortDisplayName"] or home["team"]["displayName"]
 
+        away_rec = get_record(away)
+        home_rec = get_record(home)
+
         state = event["status"]["type"]["state"]
         game_stage = event["status"]["type"].get("detail", "Status unavailable")
 
-        display_away = f"({away_rank}) {away_name}" if away_rank <= 25 else away_name
-        display_home = f"({home_rank}) {home_name}" if home_rank <= 25 else home_name
+        away_label = f"({away_rank}) {away_name}" if away_rank <= 25 else away_name
+        home_label = f"({home_rank}) {home_name}" if home_rank <= 25 else home_name
+
+        away_score_raw = away.get("score", "")
+        home_score_raw = home.get("score", "")
+        away_num = parse_score(away_score_raw)
+        home_num = parse_score(home_score_raw)
+
+        away_won = state in ("in", "post") and away_num > home_num
+        home_won = state in ("in", "post") and home_num > away_num
+
+        away_team_html = (
+            f'<span class="team-line{" winner" if away_won else ""}">'
+            f'{away_label}'
+            f'{f"<span class=team-record>({away_rec})</span>" if away_rec else ""}'
+            f"</span>"
+        )
+        home_team_html = (
+            f'<span class="team-line{" winner" if home_won else ""}">'
+            f'{home_label}'
+            f'{f"<span class=team-record>({home_rec})</span>" if home_rec else ""}'
+            f"</span>"
+        )
 
         if state in ("in", "post"):
-            score_html = f"{away['score']}<br>{home['score']}"
+            away_score_html = f'<span class="{"winner" if away_won else ""}">{away_score_raw}</span>'
+            home_score_html = f'<span class="{"winner" if home_won else ""}">{home_score_raw}</span>'
+            score_html = f"{away_score_html}<br>{home_score_html}"
         else:
             score_html = "<span style='font-size:0.78rem;opacity:0.8;'>Sched</span>"
 
@@ -175,8 +238,8 @@ else:
             f"""
             <div class="game-card">
                 <div class="game-teams">
-                    <div class="team-line">{display_away}</div>
-                    <div class="team-line">{display_home}</div>
+                    {away_team_html}
+                    {home_team_html}
                     <div class="game-status">{game_stage}</div>
                 </div>
                 <div class="game-scores">{score_html}</div>
