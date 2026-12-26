@@ -107,7 +107,7 @@ LEAGUES = {
     },
 }
 
-
+st.title("FOOTBALL SCOREBOARD")
 
 league = st.radio(
     "League",
